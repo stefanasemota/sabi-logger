@@ -1,24 +1,25 @@
 const SABI_LOGGER_VERSION = "2.0.4";
 console.log(`[Sabi-Logger] v${SABI_LOGGER_VERSION} module loaded.`);
 
-import * as admin from 'firebase-admin';
+import { App, Credential, applicationDefault, cert, getApp, initializeApp } from 'firebase-admin/app';
+import { Firestore, getFirestore } from 'firebase-admin/firestore';
 
 class FirebaseService {
     private static instance: FirebaseService;
-    private db: admin.firestore.Firestore;
-    private app: admin.app.App;
+    private db: Firestore;
+    private app: App;
     private static version: string = SABI_LOGGER_VERSION;
 
     private constructor() {
         console.log(`[Sabi-Logger] v${FirebaseService.version} instance initializing...`);
         const appName = 'sabi-logger';
-        let app: admin.app.App;
+        let app: App;
 
         try {
-            app = admin.app(appName);
+            app = getApp(appName);
         } catch (e) {
             // Try to initialize with service account JSON from environment variable
-            let credential: admin.credential.Credential;
+            let credential: Credential;
 
             const serviceAccountJson = process.env.SABI_LOGGER_SERVICE_ACCOUNT;
 
@@ -32,20 +33,20 @@ class FirebaseService {
             if (serviceAccountJson) {
                 try {
                     const serviceAccount = JSON.parse(serviceAccountJson);
-                    credential = admin.credential.cert(serviceAccount);
+                    credential = cert(serviceAccount);
                     console.log(`✅ [Sabi-Logger] Initialized with service account from SABI_LOGGER_SERVICE_ACCOUNT`);
                     console.log(`🔍 [Sabi-Logger] Project ID: ${serviceAccount.project_id}`);
                 } catch (parseError) {
                     console.error('❌ [Sabi-Logger] Invalid Service Account JSON format.');
                     console.error('Falling back to Application Default Credentials...');
-                    credential = admin.credential.applicationDefault();
+                    credential = applicationDefault();
                 }
             } else {
                 console.log('ℹ️ [Sabi-Logger] SABI_LOGGER_SERVICE_ACCOUNT not found, using Application Default Credentials');
-                credential = admin.credential.applicationDefault();
+                credential = applicationDefault();
             }
 
-            app = admin.initializeApp({
+            app = initializeApp({
                 credential
             }, appName);
 
@@ -54,7 +55,7 @@ class FirebaseService {
         }
 
         this.app = app;
-        this.db = app.firestore();
+        this.db = getFirestore(app);
         console.log(`🔍 [Sabi-Logger] Firestore instance created for project: ${this.app.options.projectId || 'UNKNOWN'}`);
     }
 
@@ -65,7 +66,7 @@ class FirebaseService {
         return FirebaseService.instance;
     }
 
-    public getDb(): admin.firestore.Firestore {
+    public getDb(): Firestore {
         return this.db;
     }
 
@@ -74,7 +75,7 @@ class FirebaseService {
     }
 }
 
-export const getDb = (): admin.firestore.Firestore => {
+export const getDb = (): Firestore => {
     return FirebaseService.getInstance().getDb();
 };
 
