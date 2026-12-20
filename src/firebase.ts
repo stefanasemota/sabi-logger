@@ -1,4 +1,4 @@
-const SABI_LOGGER_VERSION = "2.0.4";
+const SABI_LOGGER_VERSION = "2.1.0";
 console.log(`[Sabi-Logger] v${SABI_LOGGER_VERSION} module loaded.`);
 
 import { App, Credential, applicationDefault, cert, getApp, initializeApp } from 'firebase-admin/app';
