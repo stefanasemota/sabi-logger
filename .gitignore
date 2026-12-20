@@ -2,5 +2,9 @@ node_modules
 dist
 .DS_Store
 .env
+.env.*
+*.pem
+*.key
+*service-account*.json
 *.log
 coverage

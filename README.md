@@ -31,10 +31,10 @@ You must ensure the environment provides valid credentials (e.g., `GOOGLE_APPLIC
 
 ### Peer Dependencies
 
-Ensure your project has the following installed:
+Ensure your project has `firebase-admin` (`>=14.7.0`) installed:
 
 ```bash
-npm install firebase-admin
+npm install firebase-admin@^14.7.0
 ```
 
 ## 📖 Usage

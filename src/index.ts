@@ -1,6 +1,32 @@
 import { AuthLogParams, LogEntry } from './types';
 import { getDb, getProjectId } from './firebase';
 
+const MAX_METADATA_BYTES = 16_384; // 16 KiB safety cap for audit metadata
+
+function isDebugEnabled(): boolean {
+    return process.env.SABI_LOGGER_DEBUG === 'true';
+}
+
+function assertNonEmptyString(value: unknown, fieldName: string): void {
+    if (typeof value !== 'string' || value.trim().length === 0) {
+        throw new Error(`[sabi-logger] Invalid "${fieldName}": must be a non-empty string.`);
+    }
+}
+
+function validateMetadata(metadata: unknown): Record<string, any> {
+    if (metadata === undefined) {
+        return {};
+    }
+    if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) {
+        throw new Error('[sabi-logger] Invalid "metadata": must be a plain object.');
+    }
+    const serialized = JSON.stringify(metadata);
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_METADATA_BYTES) {
+        throw new Error(`[sabi-logger] Invalid "metadata": exceeds ${MAX_METADATA_BYTES} byte limit.`);
+    }
+    return metadata as Record<string, any>;
+}
+
 /**
  * Logs an authentication event to the 'sabi_audit_logs' collection.
  * Uses internal Firebase connection.
@@ -11,6 +37,11 @@ export async function logAuthEvent(
     params: AuthLogParams
 ): Promise<void> {
     const { uid, appId, eventType, metadata } = params;
+    assertNonEmptyString(uid, 'uid');
+    assertNonEmptyString(appId, 'appId');
+    assertNonEmptyString(eventType, 'eventType');
+    const validatedMetadata = validateMetadata(metadata);
+
     const db = getDb();
 
     const logEntry: LogEntry = {
@@ -18,16 +49,20 @@ export async function logAuthEvent(
         appId,
         eventType,
         timestamp: new Date().toISOString(),
-        metadata: metadata || {},
+        metadata: validatedMetadata,
     };
 
-    console.log(`🔍 [sabi-logger] Attempting to log event:`, JSON.stringify(logEntry, null, 2));
-    console.log(`🔍 [sabi-logger] Target collection: sabi_audit_logs`);
-    console.log(`🔍 [sabi-logger] Database project: ${getProjectId() || 'UNKNOWN'}`);
+    if (isDebugEnabled()) {
+        console.log(`🔍 [sabi-logger] Attempting to log auth event: appId=${appId}, eventType=${eventType}, timestamp=${logEntry.timestamp}`);
+        console.log(`🔍 [sabi-logger] Target collection: sabi_audit_logs`);
+        console.log(`🔍 [sabi-logger] Database project: ${getProjectId() || 'UNKNOWN'}`);
+    }
 
     try {
         const docRef = await db.collection('sabi_audit_logs').add(logEntry);
-        console.log(`✅ [sabi-logger] Firestore Write Confirmed! Doc ID: ${docRef.id}`);
+        if (isDebugEnabled()) {
+            console.log(`✅ [sabi-logger] Firestore Write Confirmed! Doc ID: ${docRef.id}`);
+        }
     } catch (error) {
         console.error(`❌ [sabi-logger] Failed to log auth event:`, error);
         throw error; // Re-throw to see if this is being caught upstream
@@ -47,6 +82,10 @@ export async function logSystemEvent(
     message: string,
     level: string
 ): Promise<void> {
+    assertNonEmptyString(appId, 'appId');
+    assertNonEmptyString(message, 'message');
+    assertNonEmptyString(level, 'level');
+
     const db = getDb();
     const logEntry: LogEntry = {
         appId,
@@ -68,6 +107,8 @@ export async function logSystemEvent(
  * Returns true if successful, throws an error if not.
  */
 export async function verifyLoggerConnectivity(appId: string): Promise<boolean> {
+    assertNonEmptyString(appId, 'appId');
+
     const db = getDb();
     const testRef = db.collection('sabi_audit_logs').doc(`connection_test_${Date.now()}`);
 
