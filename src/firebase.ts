@@ -23,11 +23,11 @@ class FirebaseService {
 
             const serviceAccountJson = process.env.SABI_LOGGER_SERVICE_ACCOUNT;
 
-            // DEBUG: Log environment variable presence
+            // Log environment variable presence without exposing secret contents
             if (serviceAccountJson) {
-                console.log(`🔍 [Sabi-Logger] ENV VAR present (first 50 chars): ${serviceAccountJson.substring(0, 50)}...`);
+                console.log('🔍 [Sabi-Logger] SABI_LOGGER_SERVICE_ACCOUNT is configured');
             } else {
-                console.log('🔍 [Sabi-Logger] ENV VAR SABI_LOGGER_SERVICE_ACCOUNT is undefined');
+                console.log('🔍 [Sabi-Logger] SABI_LOGGER_SERVICE_ACCOUNT is undefined');
             }
 
             if (serviceAccountJson) {

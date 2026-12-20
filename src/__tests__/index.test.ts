@@ -92,6 +92,38 @@ describe('sabi-logger', () => {
 
             consoleSpy.mockRestore();
         });
+
+        it('should reject empty required fields and oversized or invalid metadata', async () => {
+            await expect(logAuthEvent({ uid: '   ', appId: 'app', eventType: 'LOGIN' }))
+                .rejects.toThrow('Invalid "uid"');
+            await expect(logAuthEvent({ uid: 'u1', appId: '', eventType: 'LOGIN' }))
+                .rejects.toThrow('Invalid "appId"');
+            await expect(logAuthEvent({ uid: 'u1', appId: 'app', eventType: '' }))
+                .rejects.toThrow('Invalid "eventType"');
+            await expect(logAuthEvent({ uid: 'u1', appId: 'app', eventType: 'LOGIN', metadata: ['bad'] as any }))
+                .rejects.toThrow('Invalid "metadata"');
+            await expect(logAuthEvent({
+                uid: 'u1',
+                appId: 'app',
+                eventType: 'LOGIN',
+                metadata: { blob: 'x'.repeat(20_000) }
+            })).rejects.toThrow('exceeds');
+            expect(mockAdd).not.toHaveBeenCalled();
+        });
+
+        it('should not log metadata PII to stdout by default', async () => {
+            const logSpy = vi.spyOn(console, 'log').mockImplementation(() => { });
+
+            await logAuthEvent({
+                uid: 'user_123',
+                appId: 'test-app',
+                eventType: 'LOGIN',
+                metadata: { ip: '192.168.1.50' },
+            });
+
+            expect(logSpy).not.toHaveBeenCalled();
+            logSpy.mockRestore();
+        });
     });
 
     describe('logSystemEvent', () => {
